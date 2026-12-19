@@ -2,6 +2,7 @@
 import { materials } from '$lib/materials.js';
 import Footer from "$lib/components/Footer.svelte";
 import { enhance, applyAction } from '$app/forms';
+import { onMount } from 'svelte'
 import { register } from 'swiper/element/bundle';
 register();
 
@@ -16,6 +17,18 @@ let isErrorous = $state(false);
 let isEmpty = $state(false);
 let isEmptyEmail = $state(false);
 let isEmptyMessage = $state(false);
+let formToken = $state('')
+
+// Signed timestamp for the server-side time trap (the page HTML is edge-cached, so it's fetched)
+async function refreshFormToken() {
+	try {
+		const res = await fetch('/api/form-token', { cache: 'no-store' })
+		formToken = (await res.json()).token
+	} catch {
+		formToken = ''
+	}
+}
+onMount(refreshFormToken)
 
 let innerHeight = $state(0);
 let innerWidth = $state(0);
@@ -65,12 +78,12 @@ for (let i = 0; i < materialElements.length; i++) {
 
 const handleEnhance = ({ formElement, formData, action, cancel }) => {
 return async ({ result }) => {
-	console.log(result);
-	if (result.data.success) {
+	if (result.data?.success) {
 	isSubmitted = true;
 	formElement.reset()
-	} else if (!result.data.success) {
-	if (result.data.empty) {
+	} else {
+	if (result.data?.retry) refreshFormToken()
+	if (result.data?.empty) {
 		isEmpty = true
 		if (result.data.emptyFields.includes('email')) {
 		isEmptyEmail = true
@@ -222,6 +235,11 @@ onsubmit={() => isSubmitting = true}
 		{/if}
 	</button>
 	</div>
+	<div class="hp" aria-hidden="true">
+		<label for="website">Website</label>
+		<input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
+	</div>
+	<input type="hidden" name="token" value={formToken}>
 </form>
 </section>
 
@@ -505,6 +523,14 @@ border-radius: 5px;
 border: none;
 text-indent: 0;
 padding-bottom: 2.4rem;
+}
+#contact .hp {
+position: absolute;
+left: -10000px;
+top: auto;
+width: 1px;
+height: 1px;
+overflow: hidden;
 }
 #contact button {
 position: relative;
